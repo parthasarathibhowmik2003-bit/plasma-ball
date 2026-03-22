@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lightning Ball Animation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #0ff;
+            z-index: 100;
+            background: rgba(0, 20, 40, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .controls h2 {
+            margin-bottom: 15px;
+            font-size: 18px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #0ff;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #88ffff;
+        }
+
+        .control-group input[type="range"] {
+            width: 200px;
+            height: 6px;
+            background: #003344;
+            outline: none;
+            border-radius: 3px;
+            -webkit-appearance: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #0ff;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px #0ff;
+        }
+
+        .control-group input[type="color"] {
+            width: 50px;
+            height: 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background: transparent;
+        }
+
+        .stats {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #0ff;
+            font-size: 12px;
+            text-align: right;
+            text-shadow: 0 0 5px #0ff;
+        }
+
+        .title {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #0ff;
+            font-size: 24px;
+            text-transform: uppercase;
+            letter-spacing: 8px;
+            text-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
+            animation: pulse 2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; }
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(0, 255, 255, 0.6);
+            font-size: 14px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h2>⚡ Lightning Control</h2>
+        <div class="control-group">
+            <label>Intensity: <span id="intensityVal">50</span>%</label>
+            <input type="range" id="intensity" min="10" max="100" value="50">
+        </div>
+        <div class="control-group">
+            <label>Speed: <span id="speedVal">1.0</span>x</label>
+            <input type="range" id="speed" min="0.1" max="3" step="0.1" value="1">
+        </div>
+        <div class="control-group">
+            <label>Branches: <span id="branchesVal">8</span></label>
+            <input type="range" id="branches" min="3" max="20" value="8">
+        </div>
+        <div class="control-group">
+            <label>Core Color</label>
+            <input type="color" id="coreColor" value="#00ffff">
+        </div>
+        <div class="control-group">
+            <label>Lightning Color</label>
+            <input type="color" id="lightningColor" value="#ffffff">
+        </div>
+    </div>
+
+    <div class="stats">
+        <div>FPS: <span id="fps">60</span></div>
+        <div>Particles: <span id="particles">0</span></div>
+        <div>Bolts: <span id="bolts">0</span></div>
+    </div>
+
+    <div class="instruction">Move mouse to attract • Click to discharge</div>
+    <div class="title">Plasma Sphere</div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width, height, centerX, centerY;
+        let mouseX = 0, mouseY = 0;
+        let isMouseDown = false;
+        
+        // Configuration
+        const config = {
+            intensity: 0.5,
+            speed: 1,
+            branches: 8,
+            coreColor: '#00ffff',
+            lightningColor: '#ffffff',
+            ballRadius: 120,
+            rotationSpeed: 0.02
+        };
+
+        // Resize canvas
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            centerX = width / 2;
+            centerY = height / 2;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        // Mouse tracking
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+        canvas.addEventListener('mousedown', () => isMouseDown = true);
+        canvas.addEventListener('mouseup', () => isMouseDown = false);
+
+        // Control panel
+        document.getElementById('intensity').addEventListener('input', (e) => {
+            config.intensity = e.target.value / 100;
+            document.getElementById('intensityVal').textContent = e.target.value;
+        });
+        document.getElementById('speed').addEventListener('input', (e) => {
+            config.speed = parseFloat(e.target.value);
+            document.getElementById('speedVal').textContent = e.target.value;
+        });
+        document.getElementById('branches').addEventListener('input', (e) => {
+            config.branches = parseInt(e.target.value);
+            document.getElementById('branchesVal').textContent = e.target.value;
+        });
+        document.getElementById('coreColor').addEventListener('input', (e) => {
+            config.coreColor = e.target.value;
+        });
+        document.getElementById('lightningColor').addEventListener('input', (e) => {
+            config.lightningColor = e.target.value;
+        });
+
+        // Utility functions
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        function distance(x1, y1, x2, y2) {
+            return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+        }
+
+        // Lightning Bolt Class
+        class LightningBolt {
+            constructor(startX, startY, endX, endY, branches = 0) {
+                this.startX = startX;
+                this.startY = startY;
+                this.endX = endX;
+                this.endY = endY;
+                this.branches = branches;
+                this.segments = [];
+                this.life = 1;
+                this.decay = random(0.02, 0.05);
+                this.width = random(1, 3);
+                this.generate();
+            }
+
+            generate() {
+                this.segments = [];
+                const dx = this.endX - this.startX;
+                const dy = this.endY - this.startY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const steps = Math.floor(dist / 10);
+                
+                let currentX = this.startX;
+                let currentY = this.startY;
+                
+                for (let i = 0; i < steps; i++) {
+                    const progress = i / steps;
+                    const targetX = this.startX + dx * progress;
+                    const targetY = this.startY + dy * progress;
+                    
+                    const offset = (1 - progress) * 30 * config.intensity;
+                    const nextX = targetX + random(-offset, offset);
+                    const nextY = targetY + random(-offset, offset);
+                    
+                    this.segments.push({
+                        x1: currentX,
+                        y1: currentY,
+                        x2: nextX,
+                        y2: nextY
+                    });
+                    
+                    // Create branches
+                    if (this.branches > 0 && Math.random() < 0.1 * config.intensity) {
+                        const branchAngle = random(0, Math.PI * 2);
+                        const branchLength = random(20, 60);
+                        const branchEndX = nextX + Math.cos(branchAngle) * branchLength;
+                        const branchEndY = nextY + Math.sin(branchAngle) * branchLength;
+                        this.branches--;
+                    }
+                    
+                    currentX = nextX;
+                    currentY = nextY;
+                }
+                
+                this.segments.push({
+                    x1: currentX,
+                    y1: currentY,
+                    x2: this.endX,
+                    y2: this.endY
+                });
+            }
+
+            update() {
+                this.life -= this.decay * config.speed;
+                if (this.life <= 0) {
+                    this.generate();
+                    this.life = 1;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.strokeStyle = config.lightningColor;
+                ctx.lineWidth = this.width;
+                ctx.lineCap = 'round';
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = config.coreColor;
+                
+                ctx.beginPath();
+                this.segments.forEach((seg, i) => {
+                    if (i === 0) ctx.moveTo(seg.x1, seg.y1);
+                    ctx.lineTo(seg.x2, seg.y2);
+                });
+                ctx.stroke();
+                
+                // Glow effect
+                ctx.strokeStyle = config.coreColor;
+                ctx.lineWidth = this.width * 0.5;
+                ctx.shadowBlur = 10;
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+
+        // Particle Class
+        class Particle {
+            constructor(x, y, type = 'spark') {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                const angle = random(0, Math.PI * 2);
+                const speed = type === 'spark' ? random(2, 8) : random(0.5, 2);
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1;
+                this.decay = random(0.01, 0.03);
+                this.size = type === 'spark' ? random(1, 3) : random(2, 5);
+            }
+
+            update() {
+                this.x += this.vx * config.speed;
+                this.y += this.vy * config.speed;
+                this.life -= this.decay * config.speed;
+                
+                // Attraction to center
+                const dx = centerX - this.x;
+                const dy = centerY - this.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > config.ballRadius) {
+                    this.vx += dx / dist * 0.1;
+                    this.vy += dy / dist * 0.1;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                
+                if (this.type === 'spark') {
+                    ctx.fillStyle = '#fff';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = config.coreColor;
+                } else {
+                    ctx.fillStyle = config.coreColor;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = config.coreColor;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Plasma Ring Class
+        class PlasmaRing {
+            constructor(radius, speed) {
+                this.radius = radius;
+                this.angle = random(0, Math.PI * 2);
+                this.speed = speed;
+                this.points = [];
+                this.numPoints = 20;
+                
+                for (let i = 0; i < this.numPoints; i++) {
+                    this.points.push({
+                        offset: random(-10, 10),
+                        speed: random(0.02, 0.05)
+                    });
+                }
+            }
+
+            update() {
+                this.angle += this.speed * config.speed;
+                this.points.forEach(p => {
+                    p.offset += Math.sin(Date.now() * 0.001 + p.speed) * 2;
+                });
+            }
+
+            draw() {
+                ctx.save();
+                ctx.strokeStyle = config.coreColor;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 0.3;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = config.coreColor;
+                
+                ctx.beginPath();
+                for (let i = 0; i <= this.numPoints; i++) {
+                    const angle = this.angle + (i / this.numPoints) * Math.PI * 2;
+                    const r = this.radius + this.points[i % this.numPoints].offset;
+                    const x = centerX + Math.cos(angle) * r;
+                    const y = centerY + Math.sin(angle) * r;
+                    
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // Main Lightning Ball Class
+        class LightningBall {
+            constructor() {
+                this.bolts = [];
+                this.particles = [];
+                this.rings = [];
+                this.rotation = 0;
+                this.energy = 0;
+                
+                // Create plasma rings
+                for (let i = 0; i < 3; i++) {
+                    this.rings.push(new PlasmaRing(
+                        config.ballRadius + i * 30,
+                        0.01 * (i % 2 === 0 ? 1 : -1)
+                    ));
+                }
+                
+                // Initialize bolts
+                for (let i = 0; i < config.branches; i++) {
+                    this.createBolt();
+                }
+            }
+
+            createBolt() {
+                const angle = random(0, Math.PI * 2);
+                const startR = random(0, config.ballRadius * 0.5);
+                const endR = config.ballRadius + random(20, 100);
+                
+                const startX = centerX + Math.cos(angle) * startR;
+                const startY = centerY + Math.sin(angle) * startR;
+                const endX = centerX + Math.cos(angle) * endR;
+                const endY = centerY + Math.sin(angle) * endR;
+                
+                this.bolts.push(new LightningBolt(startX, startY, endX, endY, 2));
+            }
+
+            update() {
+                this.rotation += config.rotationSpeed * config.speed;
+                this.energy = Math.sin(Date.now() * 0.001) * 0.5 + 0.5;
+                
+                // Update rings
+                this.rings.forEach(ring => ring.update());
+                
+                // Update bolts
+                this.bolts = this.bolts.filter(bolt => {
+                    bolt.update();
+                    if (bolt.life <= 0) {
+                        // Recreate bolt
+                        const angle = random(0, Math.PI * 2);
+                        const startR = random(0, config.ballRadius * 0.3);
+                        const endR = config.ballRadius + random(10, 80) * config.intensity;
+                        
+                        bolt.startX = centerX + Math.cos(angle + this.rotation) * startR;
+                        bolt.startY = centerY + Math.sin(angle + this.rotation) * startR;
+                        bolt.endX = centerX + Math.cos(angle + this.rotation) * endR;
+                        bolt.endY = centerY + Math.sin(angle + this.rotation) * endR;
+                        bolt.life = 1;
+                        bolt.generate();
+                        return true;
+                    }
+                    return true;
+                });
+                
+                // Maintain bolt count
+                while (this.bolts.length < config.branches * config.intensity) {
+                    this.createBolt();
+                }
+                
+                // Spawn particles
+                if (Math.random() < config.intensity) {
+                    const angle = random(0, Math.PI * 2);
+                    const r = random(0, config.ballRadius);
+                    const x = centerX + Math.cos(angle) * r;
+                    const y = centerY + Math.sin(angle) * r;
+                    this.particles.push(new Particle(x, y, Math.random() > 0.5 ? 'spark' : 'plasma'));
+                }
+                
+                // Update particles
+                this.particles = this.particles.filter(p => {
+                    p.update();
+                    return p.life > 0;
+                });
+                
+                // Mouse interaction
+                const mouseDist = distance(mouseX, mouseY, centerX, centerY);
+                if (mouseDist < config.ballRadius + 100) {
+                    // Attract particles to mouse
+                    this.particles.forEach(p => {
+                        const dx = mouseX - p.x;
+                        const dy = mouseY - p.y;
+                        p.vx += dx * 0.001;
+                        p.vy += dy * 0.001;
+                    });
+                }
+                
+                // Discharge on click
+                if (isMouseDown) {
+                    for (let i = 0; i < 5; i++) {
+                        const angle = random(0, Math.PI * 2);
+                        const x = centerX + Math.cos(angle) * config.ballRadius;
+                        const y = centerY + Math.sin(angle) * config.ballRadius;
+                        this.particles.push(new Particle(x, y, 'spark'));
+                    }
+                }
+            }
+
+            draw() {
+                // Draw outer glow
+                const gradient = ctx.createRadialGradient(
+                    centerX, centerY, 0,
+                    centerX, centerY, config.ballRadius * 3
+                );
+                gradient.addColorStop(0, config.coreColor + '40');
+                gradient.addColorStop(0.5, config.coreColor + '10');
+                gradient.addColorStop(1, 'transparent');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, width, height);
+                
+                // Draw rings
+                this.rings.forEach(ring => ring.draw());
+                
+                // Draw core
+                ctx.save();
+                const coreGradient = ctx.createRadialGradient(
+                    centerX, centerY, 0,
+                    centerX, centerY, config.ballRadius
+                );
+                coreGradient.addColorStop(0, '#fff');
+                coreGradient.addColorStop(0.3, config.coreColor);
+                coreGradient.addColorStop(0.7, config.coreColor + '80');
+                coreGradient.addColorStop(1, 'transparent');
+                
+                ctx.fillStyle = coreGradient;
+                ctx.shadowBlur = 50;
+                ctx.shadowColor = config.coreColor;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, config.ballRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                
+                // Draw bolts
+                this.bolts.forEach(bolt => bolt.draw());
+                
+                // Draw particles
+                this.particles.forEach(p => p.draw());
+                
+                // Draw center core
+                ctx.save();
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = config.coreColor;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 15 + this.energy * 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Background stars
+        class Star {
+            constructor() {
+                this.x = random(0, width);
+                this.y = random(0, height);
+                this.size = random(0.5, 2);
+                this.twinkle = random(0, Math.PI * 2);
+            }
+
+            draw() {
+                this.twinkle += 0.05;
+                const alpha = 0.3 + Math.sin(this.twinkle) * 0.3;
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        const stars = Array(100).fill(null).map(() => new Star());
+        const lightningBall = new LightningBall();
+
+        // Animation loop
+        let lastTime = 0;
+        let frameCount = 0;
+        let fps = 60;
+
+        function animate(currentTime) {
+            // Calculate FPS
+            if (currentTime - lastTime >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastTime = currentTime;
+                document.getElementById('fps').textContent = fps;
+            }
+            frameCount++;
+
+            // Clear canvas with trail effect
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Draw stars
+            stars.forEach(star => star.draw());
+
+            // Update and draw lightning ball
+            lightningBall.update();
+            lightningBall.draw();
+
+            // Update stats
+            document.getElementById('particles').textContent = lightningBall.particles.length;
+            document.getElementById('bolts').textContent = lightningBall.bolts.length;
+
+            requestAnimationFrame(animate);
+        }
+
+        animate(0);
+    </script>
+</body>
+</html>
